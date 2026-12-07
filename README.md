@@ -216,14 +216,23 @@ It uploads with PyPI trusted publishing (no API tokens):
   with the dev version made unique (`X.Y.Z.devN` → `X.Y.Z.dev<run number>`), to test the
   pipeline.
 
-One-time setup (repository admins):
-1. GitHub → Settings → Environments: create `testpypi` and `pypi`. For `pypi`, add yourself
-   (or the maintainers) as **required reviewers** and restrict deployments to tags `v*`.
+One-time setup (repository admins). Each PyPI project has its own GitHub environment (PyPI
+requires a unique configuration for every *pending* trusted publisher):
+
+| PyPI project | TestPyPI environment | PyPI environment |
+|---|---|---|
+| `parallelproj-core` | `testpypi` | `pypi` |
+| `parallelproj-core-cuda12` | `testpypi-cuda12` | `pypi-cuda12` |
+| `parallelproj-core-cuda13` | `testpypi-cuda13` | `pypi-cuda13` |
+
+1. GitHub → Settings → Environments: create the six environments. For `pypi`, add the
+   maintainers as **required reviewers**. The CUDA uploads to PyPI run only after
+   `parallelproj-core` was published, so `pypi-cuda12` / `pypi-cuda13` need no reviewers.
+   Restrict deployments of all three `pypi*` environments to tags `v*`.
 2. On [pypi.org](https://pypi.org/manage/account/publishing/) and
-   [test.pypi.org](https://test.pypi.org/manage/account/publishing/), add a (pending) trusted
-   publisher for **each** of `parallelproj-core`, `parallelproj-core-cuda12` and
-   `parallelproj-core-cuda13`: owner `KUL-recon-lab`, repository `libparallelproj`, workflow
-   `build_wheels.yml`, environment `pypi` (on PyPI) / `testpypi` (on TestPyPI).
+   [test.pypi.org](https://test.pypi.org/manage/account/publishing/), add a pending trusted
+   publisher for each project: owner `KUL-recon-lab`, repository `libparallelproj`, workflow
+   `build_wheels.yml`, environment from the table above.
 
 ## Building the docs
 
