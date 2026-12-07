@@ -12,8 +12,8 @@ cuda13      parallelproj-core-cuda13    CUDA 13, static cudart, Linux x86_64 onl
 
 The script rewrites, in place:
 
-- ``project.name`` and ``project.license-files`` (the CUDA wheels also ship
-  THIRD_PARTY_NOTICES: they contain NVIDIA's CUDA runtime, see that file),
+- ``project.name`` (all variants ship LICENSE and THIRD_PARTY_NOTICES, which
+  covers nanobind and, for the CUDA wheels, NVIDIA's CUDA runtime),
 - ``tool.scikit-build.build-dir`` (one build dir per variant, so local CPU and CUDA
   builds don't share a CMake cache),
 - the table ``[tool.scikit-build.cmake.define]`` (USE_CUDA,
@@ -122,12 +122,9 @@ def apply(text: str, variant: str) -> str:
         raise ValueError(f"unknown variant {variant!r}, expected one of {VARIANTS}")
     cuda = variant != "cpu"
     name = "parallelproj-core" + (f"-{variant}" if cuda else "")
-    license_files = '["LICENSE", "THIRD_PARTY_NOTICES"]' if cuda else '["LICENSE"]'
     build_dir = f"build-wheel/{variant}-{{wheel_tag}}" if cuda else "build-wheel/{wheel_tag}"
 
     text = sub_once(r'^name = "[^"]*"$', f'name = "{name}"', text, "project.name")
-    text = sub_once(r"^license-files = \[[^\]]*\]$", f"license-files = {license_files}", text,
-                    "project.license-files")
     text = sub_once(r'^build-dir = "[^"]*"$', f'build-dir = "{build_dir}"', text,
                     "tool.scikit-build.build-dir")
     text = replace_table(text, "[tool.scikit-build.cmake.define]", define_table(variant))
@@ -136,6 +133,7 @@ def apply(text: str, variant: str) -> str:
     # validate
     data = tomllib.loads(text)
     assert data["project"]["name"] == name
+    assert "THIRD_PARTY_NOTICES" in data["project"]["license-files"]
     defines = data["tool"]["scikit-build"]["cmake"]["define"]
     assert defines["USE_CUDA"] == ("ON" if cuda else "OFF")
     assert defines.get("PARALLELPROJ_STATIC_CUDART", "OFF") == ("ON" if cuda else "OFF")

@@ -187,14 +187,16 @@ The CUDA wheels (Linux x86_64 only) install the same module `parallelproj_core`.
 built after `python scripts/set_wheel_variant.py cuda12` (or `cuda13`), which switches the
 distribution name and the CMake defines in `pyproject.toml` (`python scripts/set_wheel_variant.py
 cpu` switches back; the pixi tasks do both). They link the CUDA runtime statically
-(`PARALLELPROJ_STATIC_CUDART=ON`, NVIDIA software under the CUDA EULA, see
-`THIRD_PARTY_NOTICES`), so they only need the NVIDIA driver (CUDA 12 / CUDA 13 driver), and
+(`PARALLELPROJ_STATIC_CUDART=ON`, NVIDIA software under the CUDA EULA), so they only need the NVIDIA driver (CUDA 12 / CUDA 13 driver), and
 contain kernels for fixed GPU architectures:
 
 | wheel | toolkit | GPU architectures (SASS) | PTX |
 |---|---|---|---|
 | `parallelproj-core-cuda12` | CUDA >= 12.8 | sm_70, 75, 80, 86, 89, 90, 100, 120 | compute_120 |
 | `parallelproj-core-cuda13` | CUDA 13 | sm_75, 80, 86, 89, 90, 100, 120 | compute_120 |
+
+All wheels ship `THIRD_PARTY_NOTICES` next to `LICENSE`: the licenses of nanobind and
+tsl::robin_map (compiled into every wheel) and of the NVIDIA CUDA runtime (CUDA wheels).
 
 ## Building the docs
 
