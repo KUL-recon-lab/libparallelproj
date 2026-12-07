@@ -1,0 +1,35 @@
+Third-party software in the CUDA wheels of parallelproj_core
+============================================================
+
+This file is part of the PyPI distributions parallelproj-core-cuda12 and
+parallelproj-core-cuda13 (Linux x86_64 wheels). libparallelproj itself is
+licensed under the Apache License 2.0 (see LICENSE). The notices below apply
+to third-party components that are compiled into the binary module of these
+wheels. They are NOT covered by the Apache License 2.0.
+
+
+NVIDIA CUDA Runtime (libcudart_static.a)
+----------------------------------------
+
+The CUDA wheels contain the NVIDIA CUDA Runtime library, statically linked
+into the extension module parallelproj_core (CUDA 12.x for
+parallelproj-core-cuda12, CUDA 13.x for parallelproj-core-cuda13). Its
+symbols are not exported from the module.
+
+Copyright (c) NVIDIA Corporation. All rights reserved.
+
+The CUDA Runtime is NVIDIA software, distributed under the terms of the
+NVIDIA CUDA Toolkit End User License Agreement (EULA):
+
+    https://docs.nvidia.com/cuda/eula/index.html
+
+It is redistributed as permitted by section 1.1.1 of the EULA ("CUDA Runtime"
+in Attachment A lists libcudart_static.a as a distributable file), as part of
+an application with material additional functionality. The CUDA Runtime may
+only be used as part of parallelproj_core, and only on systems with NVIDIA
+GPUs. Use of the CUDA Runtime is subject to the EULA; nothing in the Apache
+License 2.0 of libparallelproj grants any rights to it.
+
+The NVIDIA GPU driver (libcuda.so) is not included. It must be installed on
+the system (CUDA 12 driver for parallelproj-core-cuda12, CUDA 13 driver,
+version >= 580, for parallelproj-core-cuda13).
