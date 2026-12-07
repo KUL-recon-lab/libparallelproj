@@ -44,6 +44,10 @@ CMAKE_GENERATOR_TOOLSET  = ""
 # create a validated release tag (v<VERSION>) from the VERSION file;
 # refuses on dev versions, dirty tree, missing changelog entry, existing tag
 tag-release = "python scripts/tag_release.py"
+# verify that the CMake build of the conda-forge recipe (recipe/recipe.yaml) is unchanged
+# compared to origin/main (compile/link commands, installed files, linkage); CUDA build if
+# nvcc is found, e.g. `pixi run -e cuda12 check-conda-cmake`. See scripts/check_conda_cmake.py.
+check-conda-cmake = "python scripts/check_conda_cmake.py"
 
 # ── test feature ───────────────────────────────────────────────────────────
 # Pure test deps — not needed to build or run the library itself.
@@ -147,6 +151,34 @@ test-python = {cmd = "pytest -v tests", env = {PYTHONPATH = "build-cuda13"}}
 test        = {depends-on = ["test-cpp", "test-python"]}
 install     = "cmake --install build-cuda13"
 
+# ── wheel feature ──────────────────────────────────────────────────────────
+# PyPI wheels / sdist of parallelproj_core (pyproject.toml, scikit-build-core),
+# see issue #78. conda-forge stays the primary distribution channel; these tasks
+# build with pip tooling and test in fresh virtual environments (uv venv), never
+# in the pixi environment itself.
+#
+#   pixi run -e wheel wheel-test          # build wheel, install + test in a fresh venv
+#   pixi run -e wheel sdist-test          # same, but build the wheel from the sdist
+#   pixi run -e wheel cibuildwheel-linux  # exact CI build (manylinux container, needs docker/podman)
+#   pixi run check-conda-cmake            # verify the conda CMake build is unchanged (vs origin/main)
+#   pixi run -e cuda12 check-conda-cmake  # same for the CUDA build (needs nvcc, no GPU)
+#
+# Compilers (+ OpenMP on macOS) come from the cpu feature. python 3.12: the wheels
+# are cp312-abi3, so they are tested with the oldest supported Python.
+[feature.wheel.dependencies]
+python       = "3.12.*"
+uv           = "*"
+cibuildwheel = "*"
+
+[feature.wheel.tasks]
+wheel-build        = "uv build --wheel -o dist ."
+sdist-build        = "uv build --sdist -o dist ."
+wheel-test         = {cmd = "python scripts/wheel_test.py", description = "Build the parallelproj-core wheel and run the Python tests in a fresh venv."}
+sdist-test         = {cmd = "python scripts/wheel_test.py --sdist", description = "Build the sdist, build + install the wheel from it in a fresh venv and run the Python tests."}
+# cibuildwheel builds from the sdist: it copies its input into the container, and
+# the source tree with .pixi/ and the build dirs would be far too large.
+cibuildwheel-linux = {cmd = "rm -rf dist/cibw && uv build --sdist -o dist/cibw . && cibuildwheel --platform linux --output-dir wheelhouse dist/cibw/*.tar.gz", description = "Build + test the Linux wheels exactly as in CI, from the sdist (manylinux container; needs docker or podman)."}
+
 # ── docs feature ───────────────────────────────────────────────────────────
 # Platform-agnostic on purpose: the CPU docs env restricts it to the plain
 # platforms via the docs-cpu feature, the docs-gpu env to the CUDA 13 platforms
@@ -219,3 +251,5 @@ cuda13  = {features = ["cuda13", "test"]}
 docs    = {features = ["docs", "docs-cpu"]}
 # docs + CUDA 13 stack: build the docs / run all examples on a GPU system
 docs-gpu = {features = ["docs", "docs-gpu", "cuda13"]}
+# pip / PyPI wheel builds (see the wheel feature)
+wheel   = {features = ["wheel", "cpu"]}

@@ -1,0 +1,93 @@
+# PyPI wheels / sdist of the Python bindings (parallelproj_core), built with
+# scikit-build-core. See issue #78.
+#
+# This file is ONLY used by pip / uv / cibuildwheel. The conda-forge recipe
+# (recipe/recipe.yaml) and pixi (pixi.toml, CMakePresets.json) call CMake
+# directly and never read it. Wheel-specific CMake logic is keyed on the SKBUILD
+# variable (see CMakeLists.txt); `pixi run check-conda-cmake` verifies that the
+# conda build is unchanged.
+#
+# Local wheel build + test in a fresh venv:  pixi run -e wheel wheel-test
+
+[build-system]
+requires = ["scikit-build-core>=0.11", "nanobind>=2.4"]
+build-backend = "scikit_build_core.build"
+
+[project]
+name = "parallelproj-core"
+dynamic = ["version"]
+description = "Python bindings of libparallelproj: fast (TOF) Joseph forward and back projectors for tomography on CPUs and NVIDIA GPUs"
+readme = "README.md"
+requires-python = ">=3.12"
+license = "Apache-2.0"
+license-files = ["LICENSE"]
+authors = [{ name = "Georg Schramm" }]
+keywords = ["tomography", "PET", "projector", "image reconstruction", "CUDA"]
+classifiers = [
+  "Development Status :: 5 - Production/Stable",
+  "Intended Audience :: Science/Research",
+  "Programming Language :: C++",
+  "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3 :: Only",
+  "Topic :: Scientific/Engineering :: Medical Science Apps.",
+  "Topic :: Scientific/Engineering :: Physics",
+]
+# The module itself needs no Python packages at import time (array data comes in
+# via DLPack / the buffer protocol).
+dependencies = []
+
+[project.urls]
+Homepage = "https://github.com/KUL-recon-lab/libparallelproj"
+Documentation = "https://libparallelproj.readthedocs.io"
+Issues = "https://github.com/KUL-recon-lab/libparallelproj/issues"
+
+[tool.scikit-build]
+minimum-version = "build-system.requires"
+cmake.version = ">=3.31"
+ninja.version = ">=1.10"
+cmake.build-type = "Release"
+# one wheel for all CPython >= 3.12 (nanobind STABLE_ABI)
+wheel.py-api = "cp312"
+# no Python package, only the compiled module (installed to the wheel root by CMake)
+wheel.packages = []
+# persistent build dir for faster local rebuilds; not one of the preset build dirs
+build-dir = "build-wheel/{wheel_tag}"
+# keep the sdist small: sources, headers, CMake files and the Python tests only
+sdist.exclude = [
+  ".github",
+  ".pixi",
+  "build*",
+  "docs",
+  "wip",
+  "recipe",
+  "scripts",
+  "pixi.lock",
+  "codecov.yml",
+  "TODO.md",
+  "Doxyfile.in",
+]
+
+[tool.scikit-build.metadata.version]
+provider = "scikit_build_core.metadata.regex"
+input = "VERSION"
+regex = '^\s*(?P<value>\d+\.\d+\.\d+(\.dev\d+)?)\s*$'
+
+[tool.scikit-build.cmake.define]
+BUILD_LIBRARY = "ON"
+BUILD_PYTHON = "ON"
+BUILD_TESTS = "OFF"
+INSTALL_DEVEL = "OFF"
+USE_CUDA = "OFF"
+
+# cibuildwheel (CI and `pixi run -e wheel cibuildwheel-linux`): one cp312-abi3 wheel
+# per platform, tested with the Python test suite.
+[tool.cibuildwheel]
+build = "cp312-*"
+skip = "*-musllinux_*"
+build-frontend = "build[uv]"
+test-requires = ["pytest", "numpy", "array-api-compat", "array-api-strict"]
+test-command = "pytest -p no:cacheprovider -q {project}/tests"
+
+[tool.cibuildwheel.linux]
+archs = ["x86_64"]
+manylinux-x86_64-image = "manylinux_2_28"

@@ -162,6 +162,24 @@ See [CMakePresets.json](CMakePresets.json) for all presets. Notes:
   [CMake docs](https://cmake.org/cmake/help/latest/prop_tgt/CUDA_ARCHITECTURES.html)).
 - `-DBUILD_PYTHON=OFF` disables the Python extension.
 
+### PyPI wheels (pip, work in progress)
+
+conda-forge is the primary distribution channel. In addition, `pyproject.toml` builds the
+Python extension as a self-contained wheel (`parallelproj-core` on PyPI) with
+[scikit-build-core](https://scikit-build-core.readthedocs.io), see
+[issue #78](https://github.com/KUL-recon-lab/libparallelproj/issues/78). In these builds the
+library is linked statically into `parallelproj_core`; all wheel-specific CMake logic is keyed
+on the `SKBUILD` variable, so the conda build (and the presets) are not affected.
+
+| pixi task | environment | what it does |
+|---|---|---|
+| `wheel-test` | `wheel` | build the wheel, install it in a fresh venv, run the Python tests there |
+| `sdist-test` | `wheel` | the same, with the wheel built from the sdist |
+| `cibuildwheel-linux` | `wheel` | build + test the manylinux wheel exactly as in CI (needs docker or podman) |
+| `check-conda-cmake` | `default`, `cuda12`, `cuda13` | verify that the CMake build of the conda recipe is unchanged compared to `origin/main` (compile/link commands, installed files, linkage) |
+
+`pip install .` / `uv build` work as well (CPU build, needs a C++17 compiler with OpenMP).
+
 ## Building the docs
 
 ```bash

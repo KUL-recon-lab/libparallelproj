@@ -10,6 +10,9 @@ option(BUILD_TESTS    "Build the tests" OFF)
 option(BUILD_LIBRARY  "Build the C++ shared library (parallelproj)" ON)
 option(INSTALL_DEVEL  "Install headers + CMake package config files" ON)
 option(DEBUG          "Enable custom debug print statements" OFF)
+# Link the static CUDA runtime (libcudart_static.a) instead of libcudart.so.
+# Only meant for the self-contained PyPI wheels; conda builds keep the shared runtime.
+option(PARALLELPROJ_STATIC_CUDART "Link the static CUDA runtime (PyPI wheels only)" OFF)
 
 if(BUILD_TESTS AND NOT BUILD_LIBRARY)
   message(FATAL_ERROR "BUILD_TESTS=ON requires BUILD_LIBRARY=ON")
@@ -17,6 +20,30 @@ endif()
 
 if(DEBUG)
   add_compile_definitions(DEBUG)
+endif()
+
+# ------------------------------------------------------------------------------
+# PyPI wheel builds (scikit-build-core, see pyproject.toml and issue #78)
+# ------------------------------------------------------------------------------
+# SKBUILD is only defined when CMake is driven by scikit-build-core (pip/uv/
+# cibuildwheel). Everything that differs for the wheels is keyed on this variable,
+# so the conda-forge recipe and the CMake presets (which call CMake directly) build
+# exactly as before. `pixi run check-conda-cmake` verifies that.
+#
+# In a wheel build the library is compiled as a static, position-independent
+# library and linked into the extension module, so the wheel contains a single
+# self-contained parallelproj_core module (no libparallelproj.so to relocate,
+# no headers / CMake config).
+if(SKBUILD)
+  set(PARALLELPROJ_LIBRARY_TYPE STATIC)
+  if(NOT BUILD_LIBRARY OR NOT BUILD_PYTHON OR INSTALL_DEVEL OR BUILD_TESTS)
+    message(FATAL_ERROR
+      "Wheel builds (SKBUILD) require BUILD_LIBRARY=ON, BUILD_PYTHON=ON, "
+      "INSTALL_DEVEL=OFF and BUILD_TESTS=OFF (see [tool.scikit-build] in pyproject.toml)")
+  endif()
+  message(STATUS "scikit-build-core wheel build: static library linked into parallelproj_core")
+else()
+  set(PARALLELPROJ_LIBRARY_TYPE SHARED)
 endif()
 
 # ------------------------------------------------------------------------------
@@ -104,8 +131,12 @@ if(BUILD_LIBRARY AND USE_CUDA)
     src/parallelproj_info.cpp
   )
 
-  add_library(parallelproj SHARED ${LIB_SOURCES})
-  target_link_libraries(parallelproj PRIVATE CUDA::cudart)
+  add_library(parallelproj ${PARALLELPROJ_LIBRARY_TYPE} ${LIB_SOURCES})
+  if(PARALLELPROJ_STATIC_CUDART)
+    target_link_libraries(parallelproj PRIVATE CUDA::cudart_static)
+  else()
+    target_link_libraries(parallelproj PRIVATE CUDA::cudart)
+  endif()
   target_compile_definitions(parallelproj
     PUBLIC  PARALLELPROJ_CUDA=1
     PRIVATE PARALLELPROJ_EXPORTS
@@ -135,7 +166,7 @@ elseif(BUILD_LIBRARY)
 
   find_package(OpenMP REQUIRED)
 
-  add_library(parallelproj SHARED ${LIB_SOURCES})
+  add_library(parallelproj ${PARALLELPROJ_LIBRARY_TYPE} ${LIB_SOURCES})
   target_link_libraries(parallelproj PRIVATE OpenMP::OpenMP_CXX)
   target_compile_definitions(parallelproj
     PUBLIC  PARALLELPROJ_CUDA=0
@@ -161,6 +192,17 @@ if(TARGET parallelproj)
     SOVERSION "${PROJECT_VERSION_MAJOR}"
     OUTPUT_NAME "parallelproj"
   )
+
+  if(PARALLELPROJ_LIBRARY_TYPE STREQUAL "STATIC")
+    # Static library: PARALLELPROJ_API must expand to nothing (no dllimport on
+    # Windows), and its symbols are not exported from the extension module.
+    target_compile_definitions(parallelproj PUBLIC PARALLELPROJ_STATIC)
+    set_target_properties(parallelproj PROPERTIES
+      CXX_VISIBILITY_PRESET hidden
+      CUDA_VISIBILITY_PRESET hidden
+      VISIBILITY_INLINES_HIDDEN ON
+    )
+  endif()
 endif()
 
 # ------------------------------------------------------------------------------
@@ -193,13 +235,25 @@ if(BUILD_PYTHON)
     target_link_libraries(parallelproj_core PRIVATE parallelproj::parallelproj)
   endif()
 
-  message(STATUS "Installing Python extension to ${Python_SITEARCH}")
+  if(SKBUILD)
+    # Wheel: the module goes to the root of the wheel (platlib), and the symbols
+    # of the static libraries linked into it (e.g. libcudart_static.a) stay local.
+    if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+      target_link_options(parallelproj_core PRIVATE "LINKER:--exclude-libs,ALL")
+    endif()
+    install(TARGETS parallelproj_core
+      LIBRARY DESTINATION .
+      RUNTIME DESTINATION .
+    )
+  else()
+    message(STATUS "Installing Python extension to ${Python_SITEARCH}")
 
-  install(TARGETS parallelproj_core
-  LIBRARY DESTINATION "${Python_SITEARCH}"   # Unix/macOS
-  RUNTIME DESTINATION "${Python_SITEARCH}"   # Windows (.pyd)
-  ARCHIVE DESTINATION "${Python_SITEARCH}"   # harmless
-  )
+    install(TARGETS parallelproj_core
+    LIBRARY DESTINATION "${Python_SITEARCH}"   # Unix/macOS
+    RUNTIME DESTINATION "${Python_SITEARCH}"   # Windows (.pyd)
+    ARCHIVE DESTINATION "${Python_SITEARCH}"   # harmless
+    )
+  endif()
 endif()
 
 # ------------------------------------------------------------------------------
@@ -311,7 +365,8 @@ endif()
 # ------------------------------------------------------------------------------
 # Install: runtime library
 # ------------------------------------------------------------------------------
-if(TARGET parallelproj)
+# (not in wheel builds: there the static library is part of parallelproj_core)
+if(TARGET parallelproj AND NOT SKBUILD)
   install(TARGETS parallelproj
     EXPORT parallelprojTargets
     LIBRARY DESTINATION "${CMAKE_INSTALL_LIBDIR}"
