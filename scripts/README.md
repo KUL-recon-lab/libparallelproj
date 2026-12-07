@@ -35,6 +35,8 @@ options and example calls in its docstring (`--help`).
 |---|---|
 | `run_examples.py` | Runs every gallery example as a standalone script (pass / fail + run time), incl. the GPU-only examples. Pixi tasks: `pixi run -e docs run-examples` (CPU build), `pixi run run-examples-gpu` (CUDA build). |
 | `tag_release.py` | Creates the release tag `v<VERSION>` after checking VERSION, a clean tree, the changelog entry and that the tag does not exist yet (`pixi run tag-release`). |
+| `wheel_test.py` | Builds the `parallelproj-core` wheel (or sdist), installs it in a fresh venv and runs the Python tests there (`pixi run -e wheel wheel-test` / `sdist-test`). |
+| `check_conda_cmake.py` | Checks that the CMake build of the conda recipe is unchanged compared to a git ref (default `origin/main`): compile/link commands, installed files, linkage (`pixi run check-conda-cmake`, CUDA build with `-e cuda12` / `-e cuda13`). |
 
 ## Interpreting GPU timings
 
