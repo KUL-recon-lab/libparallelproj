@@ -162,7 +162,7 @@ See [CMakePresets.json](CMakePresets.json) for all presets. Notes:
   [CMake docs](https://cmake.org/cmake/help/latest/prop_tgt/CUDA_ARCHITECTURES.html)).
 - `-DBUILD_PYTHON=OFF` disables the Python extension.
 
-### PyPI wheels (pip, work in progress)
+### PyPI wheels (pip)
 
 conda-forge is the primary distribution channel. In addition, `pyproject.toml` builds the
 Python extension as a self-contained wheel (`parallelproj-core` on PyPI) with
@@ -197,6 +197,33 @@ contain kernels for fixed GPU architectures:
 
 All wheels ship `THIRD_PARTY_NOTICES` next to `LICENSE`: the licenses of nanobind and
 tsl::robin_map (compiled into every wheel) and of the NVIDIA CUDA runtime (CUDA wheels).
+
+#### CI and publishing
+
+`.github/workflows/build_wheels.yml` builds all distributions with cibuildwheel:
+- CPU wheels for Linux x86_64 / aarch64 (manylinux_2_28), macOS arm64 (macOS >= 11) and
+  Windows AMD64, each tested with the Python test suite;
+- the two CUDA wheels (Linux x86_64; import and `cuda_enabled` checks plus a check that the CUDA
+  runtime is linked statically, as the runners have no GPU);
+- the sdist (built and tested);
+- `check-conda-cmake` for the CPU, CUDA 12 and CUDA 13 builds.
+
+It uploads with PyPI trusted publishing (no API tokens):
+- **release tags `v*`**: TestPyPI automatically, then PyPI after a maintainer approves the
+  `pypi` deployment. Approve only once the conda-forge release of the same version is out
+  (see the release procedure below);
+- **manual run** (Actions → Build wheels → Run workflow, "Upload to TestPyPI"): TestPyPI only,
+  with the dev version made unique (`X.Y.Z.devN` → `X.Y.Z.dev<run number>`), to test the
+  pipeline.
+
+One-time setup (repository admins):
+1. GitHub → Settings → Environments: create `testpypi` and `pypi`. For `pypi`, add yourself
+   (or the maintainers) as **required reviewers** and restrict deployments to tags `v*`.
+2. On [pypi.org](https://pypi.org/manage/account/publishing/) and
+   [test.pypi.org](https://test.pypi.org/manage/account/publishing/), add a (pending) trusted
+   publisher for **each** of `parallelproj-core`, `parallelproj-core-cuda12` and
+   `parallelproj-core-cuda13`: owner `KUL-recon-lab`, repository `libparallelproj`, workflow
+   `build_wheels.yml`, environment `pypi` (on PyPI) / `testpypi` (on TestPyPI).
 
 ## Building the docs
 
@@ -359,6 +386,9 @@ To make a release:
    (mismatched tags fail CI before any release artifacts exist)
 4. open a follow-up PR bumping `VERSION` to the next dev version
    (e.g. `3.0.1.dev0`)
+5. PyPI wheels: the tag also starts the `Build wheels` workflow, which uploads to TestPyPI
+   and then waits for approval of the `pypi` deployment. Approve it after the conda-forge
+   release of the same version has been built and tested (see "PyPI wheels" above)
 
 For a new **major** version whose C++ API is not source compatible with the previous one,
 also switch the CMake package version compatibility from `AnyNewerVersion` to
