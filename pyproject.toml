@@ -87,8 +87,9 @@ BUILD_TESTS = "OFF"
 INSTALL_DEVEL = "OFF"
 USE_CUDA = "OFF"
 
-# cibuildwheel (CI and `pixi run -e wheel cibuildwheel-linux`): one cp312-abi3 wheel
-# per platform, tested with the Python test suite.
+# cibuildwheel (.github/workflows/build_wheels.yml and `pixi run -e wheel
+# cibuildwheel-linux`): one cp312-abi3 wheel per platform, tested with the Python
+# test suite. The CUDA variants replace [tool.cibuildwheel.linux] (see above).
 [tool.cibuildwheel]
 build = "cp312-*"
 skip = "*-musllinux_*"
@@ -96,7 +97,18 @@ build-frontend = "build[uv]"
 test-requires = ["pytest", "numpy", "array-api-compat", "array-api-strict"]
 test-command = "pytest -p no:cacheprovider -q {project}/tests"
 
+# macOS: Apple Silicon only. OpenMP (libomp) is provided by the CI workflow
+# (OpenMP_ROOT, MACOSX_DEPLOYMENT_TARGET) and bundled by delocate.
+[tool.cibuildwheel.macos]
+archs = ["arm64"]
+
+# Windows: MSVC OpenMP; delvewheel bundles vcomp140.dll (not part of Python).
+[tool.cibuildwheel.windows]
+archs = ["AMD64"]
+repair-wheel-command = "uvx delvewheel repair -w {dest_dir} {wheel}"
+
 # managed by scripts/set_wheel_variant.py
 [tool.cibuildwheel.linux]
-archs = ["x86_64"]
+archs = ["native"]
 manylinux-x86_64-image = "manylinux_2_28"
+manylinux-aarch64-image = "manylinux_2_28"

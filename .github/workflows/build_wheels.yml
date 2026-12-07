@@ -1,0 +1,404 @@
+name: Build wheels
+
+# PyPI wheels / sdist of the Python bindings (parallelproj_core), see issue #78.
+# conda-forge stays the primary distribution channel; nothing here touches the conda
+# build (the check-conda-cmake job verifies that).
+#
+#   distribution               contents                         platforms
+#   parallelproj-core          CPU (OpenMP) wheels + sdist      Linux x86_64/aarch64, macOS arm64, Windows AMD64
+#   parallelproj-core-cuda12   CUDA 12 wheels (static cudart)   Linux x86_64
+#   parallelproj-core-cuda13   CUDA 13 wheels (static cudart)   Linux x86_64
+#
+# All three install the same module parallelproj_core (cp312-abi3: one wheel per
+# platform for all CPython >= 3.12).
+#
+# Publishing (PyPI trusted publishing, no API tokens):
+#   - release tag v*: all distributions go to TestPyPI automatically, then to PyPI
+#     after a maintainer approves the deployment of the "pypi" environment
+#     (parallelproj-core; the CUDA projects follow). Approve only once the
+#     conda-forge release of the same version is out.
+#   - workflow_dispatch with "testpypi": upload to TestPyPI only, with a unique dev
+#     version (X.Y.Z.devN -> X.Y.Z.dev<run number>) to test the pipeline.
+# One-time setup (repo settings + PyPI / TestPyPI trusted publishers): see the
+# "PyPI wheels" section of README.md.
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+    paths:
+      - 'CMakeLists.txt'
+      - 'pyproject.toml'
+      - 'VERSION'
+      - 'LICENSE'
+      - 'THIRD_PARTY_NOTICES'
+      - 'cmake/**'
+      - 'include/**'
+      - 'src/**'
+      - 'python/**'
+      - 'tests/**'
+      - 'scripts/set_wheel_variant.py'
+      - 'scripts/check_conda_cmake.py'
+      - 'pixi.toml'
+      - 'pixi.lock'
+      - '.github/workflows/build_wheels.yml'
+  pull_request:
+    paths:
+      - 'CMakeLists.txt'
+      - 'pyproject.toml'
+      - 'VERSION'
+      - 'LICENSE'
+      - 'THIRD_PARTY_NOTICES'
+      - 'cmake/**'
+      - 'include/**'
+      - 'src/**'
+      - 'python/**'
+      - 'tests/**'
+      - 'scripts/set_wheel_variant.py'
+      - 'scripts/check_conda_cmake.py'
+      - 'pixi.toml'
+      - 'pixi.lock'
+      - '.github/workflows/build_wheels.yml'
+  workflow_dispatch:
+    inputs:
+      testpypi:
+        description: "Upload to TestPyPI (with a unique dev version)"
+        type: boolean
+        default: false
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+env:
+  # manual TestPyPI uploads: make the dev version unique per run (TestPyPI never
+  # accepts the same version twice)
+  UNIQUE_DEV_VERSION: ${{ github.event_name == 'workflow_dispatch' && inputs.testpypi }}
+
+jobs:
+  # ── CPU wheels (parallelproj-core) ────────────────────────────────────────
+  cpu-wheels:
+    name: CPU wheel ${{ matrix.name }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {name: linux-x86_64, os: ubuntu-latest}
+          - {name: linux-aarch64, os: ubuntu-24.04-arm}
+          - {name: macos-arm64, os: macos-latest}
+          - {name: windows-amd64, os: windows-latest}
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Unique dev version (TestPyPI test upload)
+        if: env.UNIQUE_DEV_VERSION == 'true'
+        shell: bash
+        run: sed -i.bak -E "s/\.dev[0-9]+$/.dev${{ github.run_number }}/" VERSION && rm VERSION.bak && cat VERSION
+
+      - uses: astral-sh/setup-uv@v10.4.2
+
+      # macOS: AppleClang has no OpenMP runtime. Use libomp from conda-forge's
+      # llvm-openmp (built for macOS 11, unlike Homebrew's libomp which targets the
+      # runner's macOS version) from the pixi "wheel" environment. Its install name is
+      # set to an absolute path, so that delocate finds and bundles it.
+      - name: Set up pixi (macOS, for libomp)
+        if: runner.os == 'macOS'
+        uses: prefix-dev/setup-pixi@v0.9.6
+        with:
+          pixi-version: v0.84.2
+          environments: wheel
+          cache: true
+
+      - name: Provide libomp (macOS)
+        if: runner.os == 'macOS'
+        run: |
+          OMP="$RUNNER_TEMP/libomp"
+          mkdir -p "$OMP/lib" "$OMP/include"
+          cp .pixi/envs/wheel/include/omp.h "$OMP/include/"
+          cp -L .pixi/envs/wheel/lib/libomp.dylib "$OMP/lib/"
+          install_name_tool -id "$OMP/lib/libomp.dylib" "$OMP/lib/libomp.dylib"
+          codesign --force --sign - "$OMP/lib/libomp.dylib"
+          otool -L "$OMP/lib/libomp.dylib"
+          echo "CIBW_ENVIRONMENT_MACOS=OpenMP_ROOT=$OMP MACOSX_DEPLOYMENT_TARGET=11.0" >> "$GITHUB_ENV"
+
+      # Windows: delvewheel bundles msvcp140.dll. It must be at least as new as the MSVC
+      # toolset that built the module, so take it from the Visual Studio redist (the
+      # copy in System32 can be older).
+      - name: Use the MSVC redist runtime for delvewheel (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $vs = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -products * -property installationPath
+          $redist = Get-ChildItem "$vs\VC\Redist\MSVC" -Directory |
+                    Where-Object Name -match '^\d+\.\d+\.\d+$' |
+                    Sort-Object { [version]$_.Name } | Select-Object -Last 1
+          $crt = Get-ChildItem "$($redist.FullName)\x64" -Directory -Filter 'Microsoft.VC14*.CRT' | Select-Object -Last 1
+          if (-not $crt) { Write-Error "MSVC redist CRT not found under $vs"; exit 1 }
+          Get-ChildItem $crt.FullName
+          "CIBW_REPAIR_WHEEL_COMMAND_WINDOWS=uvx delvewheel repair --add-path `"$($crt.FullName)`" -w {dest_dir} {wheel}" >> $env:GITHUB_ENV
+
+      - name: Build and test wheel
+        uses: pypa/cibuildwheel@v4.3.5
+        with:
+          output-dir: wheelhouse
+
+      - name: Show wheel contents
+        shell: bash
+        run: for w in wheelhouse/*.whl; do echo "== $w"; python -m zipfile -l "$w"; done
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: dist-cpu-${{ matrix.name }}
+          path: wheelhouse/*.whl
+          if-no-files-found: error
+
+  # ── CUDA wheels (parallelproj-core-cuda12 / -cuda13) ──────────────────────
+  cuda-wheels:
+    name: CUDA wheel ${{ matrix.variant }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        variant: [cuda12, cuda13]
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Unique dev version (TestPyPI test upload)
+        if: env.UNIQUE_DEV_VERSION == 'true'
+        run: sed -i -E "s/\.dev[0-9]+$/.dev${{ github.run_number }}/" VERSION && cat VERSION
+
+      # distribution name, static cudart, GPU architectures, CUDA toolkit in the
+      # manylinux image (from NVIDIA's RHEL 8 repository); see the script
+      - name: Switch pyproject.toml to the ${{ matrix.variant }} variant
+        run: |
+          python3 scripts/set_wheel_variant.py ${{ matrix.variant }}
+          git diff pyproject.toml
+
+      # build-frontend "build[uv]": cibuildwheel also needs uv on the host (abi3 audit)
+      - uses: astral-sh/setup-uv@v10.4.2
+
+      # no GPU on the runner: the test command checks the import and cuda_enabled,
+      # the GPU tests skip themselves
+      - name: Build wheel
+        uses: pypa/cibuildwheel@v4.3.5
+        with:
+          output-dir: wheelhouse
+
+      - name: Check linkage (no shared CUDA runtime, no exported CUDA symbols)
+        run: |
+          set -euo pipefail
+          for w in wheelhouse/*.whl; do
+            echo "== $w"
+            python -m zipfile -l "$w"
+            d=$(mktemp -d)
+            python -m zipfile -e "$w" "$d"
+            so=$(ls "$d"/parallelproj_core*.so)
+            readelf -d "$so" | grep -E 'NEEDED|RPATH|RUNPATH' || true
+            if readelf -d "$so" | grep -q 'libcudart'; then
+              echo "::error::$w links the shared CUDA runtime"; exit 1
+            fi
+            n=$(nm -D --defined-only "$so" | grep -ci cuda || true)
+            if [ "$n" != "0" ]; then
+              echo "::error::$w exports $n CUDA symbols"; nm -D --defined-only "$so" | grep -i cuda; exit 1
+            fi
+            echo "OK: static CUDA runtime, no exported CUDA symbols"
+          done
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: dist-${{ matrix.variant }}
+          path: wheelhouse/*.whl
+          if-no-files-found: error
+
+  # ── sdist (parallelproj-core only) ────────────────────────────────────────
+  sdist:
+    name: sdist
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Verify release tag matches VERSION
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: |
+          VERSION=$(tr -d '[:space:]' < VERSION)
+          if [ "${GITHUB_REF_NAME}" != "v$VERSION" ]; then
+            echo "::error::tag ${GITHUB_REF_NAME} does not match VERSION ($VERSION)"; exit 1
+          fi
+
+      - name: Unique dev version (TestPyPI test upload)
+        if: env.UNIQUE_DEV_VERSION == 'true'
+        run: sed -i -E "s/\.dev[0-9]+$/.dev${{ github.run_number }}/" VERSION && cat VERSION
+
+      - uses: astral-sh/setup-uv@v10.4.2
+
+      - name: Build sdist
+        run: uv build --sdist -o dist .
+
+      - name: Test the sdist (build the wheel from it, run the Python tests)
+        run: |
+          uv venv --python 3.12 /tmp/venv
+          VIRTUAL_ENV=/tmp/venv uv pip install dist/*.tar.gz pytest numpy array-api-compat array-api-strict
+          cd /tmp && /tmp/venv/bin/python -m pytest -p no:cacheprovider -q "$GITHUB_WORKSPACE/tests"
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: dist-sdist
+          path: dist/*.tar.gz
+          if-no-files-found: error
+
+  # ── the conda(-forge) CMake build must stay unchanged ─────────────────────
+  # Runs the two CMake builds of recipe/recipe.yaml for this commit and origin/main
+  # and compares compile/link commands, installed files and linkage
+  # (scripts/check_conda_cmake.py). Only nvcc is needed for the CUDA builds, no GPU.
+  check-conda-cmake:
+    name: conda CMake build unchanged (${{ matrix.pixi-env }})
+    runs-on: ubuntu-latest
+    env:
+      CONDA_OVERRIDE_CUDA: ${{ matrix.cuda-version }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {pixi-env: wheel, cuda-version: ""}
+          - {pixi-env: wheel-cuda12, cuda-version: "12.9"}
+          - {pixi-env: wheel-cuda13, cuda-version: "13.0"}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+
+      - uses: prefix-dev/setup-pixi@v0.9.6
+        with:
+          pixi-version: v0.84.2
+          environments: ${{ matrix.pixi-env }}
+          cache: true
+
+      - name: check-conda-cmake (vs origin/main)
+        run: pixi run -e ${{ matrix.pixi-env }} check-conda-cmake
+
+  # ── metadata check of everything that would be uploaded ───────────────────
+  check-dists:
+    name: twine check
+    needs: [cpu-wheels, cuda-wheels, sdist]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: dist-*
+          path: dist
+          merge-multiple: true
+
+      - uses: astral-sh/setup-uv@v10.4.2
+
+      - name: twine check
+        run: |
+          ls -l dist
+          uvx twine check --strict dist/*
+
+  # ── publishing ────────────────────────────────────────────────────────────
+  # One job (and one GitHub environment) per PyPI project: PyPI requires a unique
+  # owner/repository/workflow/environment combination for each *pending* trusted
+  # publisher, so the three projects cannot share one environment before their first
+  # upload. Each job uploads only the files of its project.
+  #
+  #   project                    TestPyPI environment   PyPI environment
+  #   parallelproj-core          testpypi               pypi          (required reviewers)
+  #   parallelproj-core-cuda12   testpypi-cuda12        pypi-cuda12   (runs after "pypi")
+  #   parallelproj-core-cuda13   testpypi-cuda13        pypi-cuda13   (runs after "pypi")
+  publish-testpypi:
+    name: Publish ${{ matrix.project }} to TestPyPI
+    needs: [check-dists, check-conda-cmake]
+    if: startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && inputs.testpypi)
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {project: parallelproj-core, files: parallelproj_core-*, env: testpypi}
+          - {project: parallelproj-core-cuda12, files: parallelproj_core_cuda12-*, env: testpypi-cuda12}
+          - {project: parallelproj-core-cuda13, files: parallelproj_core_cuda13-*, env: testpypi-cuda13}
+    environment:
+      name: ${{ matrix.env }}
+      url: https://test.pypi.org/project/${{ matrix.project }}/
+    permissions:
+      id-token: write  # trusted publishing
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: dist-*
+          path: dist
+          merge-multiple: true
+
+      - name: Keep only the files of ${{ matrix.project }}
+        run: |
+          find dist -type f ! -name '${{ matrix.files }}' -delete
+          ls -l dist
+          test -n "$(ls dist)"
+
+      - uses: pypa/gh-action-pypi-publish@v1.14.3
+        with:
+          repository-url: https://test.pypi.org/legacy/
+          skip-existing: true
+
+  # parallelproj-core (wheels + sdist). The "pypi" environment requires approval by a
+  # maintainer: approve only after the conda-forge release of this version.
+  publish-pypi:
+    name: Publish parallelproj-core to PyPI
+    needs: [publish-testpypi]
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    environment:
+      name: pypi
+      url: https://pypi.org/project/parallelproj-core/
+    permissions:
+      id-token: write  # trusted publishing
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: dist-*
+          path: dist
+          merge-multiple: true
+
+      - name: Keep only the files of parallelproj-core
+        run: |
+          find dist -type f ! -name 'parallelproj_core-*' -delete
+          ls -l dist
+
+      - uses: pypa/gh-action-pypi-publish@v1.14.3
+
+  # The CUDA projects follow once parallelproj-core is published (i.e. after the
+  # approval above); their environments need no reviewers of their own.
+  publish-pypi-cuda:
+    name: Publish ${{ matrix.project }} to PyPI
+    needs: [publish-pypi]
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {project: parallelproj-core-cuda12, files: parallelproj_core_cuda12-*, env: pypi-cuda12}
+          - {project: parallelproj-core-cuda13, files: parallelproj_core_cuda13-*, env: pypi-cuda13}
+    environment:
+      name: ${{ matrix.env }}
+      url: https://pypi.org/project/${{ matrix.project }}/
+    permissions:
+      id-token: write  # trusted publishing
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: dist-*
+          path: dist
+          merge-multiple: true
+
+      - name: Keep only the files of ${{ matrix.project }}
+        run: |
+          find dist -type f ! -name '${{ matrix.files }}' -delete
+          ls -l dist
+          test -n "$(ls dist)"
+
+      - uses: pypa/gh-action-pypi-publish@v1.14.3

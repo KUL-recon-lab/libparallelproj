@@ -79,9 +79,20 @@ def define_table(variant: str) -> str:
 def cibuildwheel_linux_table(variant: str) -> str:
     lines = [
         "[tool.cibuildwheel.linux]",
-        'archs = ["x86_64"]',
-        'manylinux-x86_64-image = "manylinux_2_28"',
     ]
+    if variant == "cpu":
+        # CPU: the architecture of the build machine (x86_64 or aarch64 runner)
+        lines += [
+            'archs = ["native"]',
+            'manylinux-x86_64-image = "manylinux_2_28"',
+            'manylinux-aarch64-image = "manylinux_2_28"',
+        ]
+    else:
+        # CUDA: Linux x86_64 only
+        lines += [
+            'archs = ["x86_64"]',
+            'manylinux-x86_64-image = "manylinux_2_28"',
+        ]
     if variant != "cpu":
         ver = CUDA_TOOLKIT[variant]
         pkg = ver.replace(".", "-")
