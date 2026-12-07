@@ -16,12 +16,14 @@ manylinux container use ``pixi run -e wheel cibuildwheel-linux``.
 ``--variant cuda12`` / ``cuda13`` builds the CUDA wheel: pyproject.toml is switched
 with scripts/set_wheel_variant.py for the build and restored afterwards. The CUDA
 tests need an NVIDIA GPU; without one they are skipped. Pass ``--extra
-cupy-cuda12x`` (``cupy-cuda13x``) to also test with CuPy arrays.
+"cupy-cuda12x[ctk]"`` (``cupy-cuda13x[ctk]``) to also test with CuPy arrays: the
+``ctk`` extra installs the CUDA headers / NVRTC / cuRAND that CuPy itself needs
+for its own kernels (the parallelproj_core wheel needs none of them).
 
 Usage:
     pixi run -e wheel wheel-test              # build wheel, test in fresh venv
     pixi run -e wheel sdist-test              # build sdist, build wheel from it, test
-    pixi run wheel-test-cuda12                # CUDA 12 wheel (+ cupy-cuda12x), needs a GPU
+    pixi run wheel-test-cuda12                # CUDA 12 wheel (+ cupy-cuda12x[ctk]), needs a GPU
     python scripts/wheel_test.py --variant cuda13 --build-only   # only build (into dist/)
     python scripts/wheel_test.py --wheel dist/parallelproj_core-...whl   # test a given wheel
 """
@@ -132,6 +134,8 @@ def main() -> int:
                 "import parallelproj_core as pp, cupy; "
                 "assert pp.cuda_enabled == 1, 'not a CUDA build'; "
                 "n = cupy.cuda.runtime.getDeviceCount(); assert n > 0, 'no GPU'; "
+                # a CuPy kernel: fails here (once) if CuPy lacks the CUDA headers / NVRTC
+                "assert float(cupy.arange(4, dtype=cupy.float32).sum()) == 6.0; "
                 "print('CUDA build, GPUs visible:', n, cupy.cuda.runtime.getDeviceProperties(0)['name'])"
             )
             run([py, "-I", "-c", gpu_check], cwd=tmp, env=env)

@@ -191,8 +191,8 @@ cibuildwheel-linux-cuda13 = {cmd = "rm -rf dist/cibw && python scripts/wheel_tes
 # it afterwards. The test tasks need an NVIDIA GPU (driver >= 580 for CUDA 13) and test
 # with CuPy from PyPI in a fresh venv.
 #
-#   pixi run wheel-test-cuda12    # build, install in a fresh venv with cupy-cuda12x, run all tests
-#   pixi run wheel-test-cuda13    # same with CUDA 13 / cupy-cuda13x
+#   pixi run wheel-test-cuda12    # build, install in a fresh venv with cupy-cuda12x[ctk], run all tests
+#   pixi run wheel-test-cuda13    # same with CUDA 13 / cupy-cuda13x[ctk]
 #   pixi run -e wheel-cuda12 check-conda-cmake   # conda CMake build unchanged (CUDA 12, no GPU)
 #
 # These builds use the conda-forge compilers, so the wheels are for local testing only; the
@@ -209,7 +209,7 @@ cuda-cudart-static = "*"
 
 [feature.wheel-cuda12.tasks]
 wheel-build-cuda12 = {cmd = "python scripts/wheel_test.py --variant cuda12 --build-only", description = "Build the parallelproj-core-cuda12 wheel (static CUDA runtime) into dist/."}
-wheel-test-cuda12  = {cmd = "python scripts/wheel_test.py --variant cuda12 --extra cupy-cuda12x --require-cuda", description = "Build the parallelproj-core-cuda12 wheel, install it with cupy-cuda12x in a fresh venv and run the Python tests (needs a GPU)."}
+wheel-test-cuda12  = {cmd = "python scripts/wheel_test.py --variant cuda12 --extra 'cupy-cuda12x[ctk]' --require-cuda", description = "Build the parallelproj-core-cuda12 wheel, install it with cupy-cuda12x[ctk] in a fresh venv and run the Python tests (needs a GPU)."}
 
 [feature.wheel-cuda13]
 platforms = ["linux-64-cuda13"]
@@ -222,7 +222,7 @@ cuda-cudart-static = "*"
 
 [feature.wheel-cuda13.tasks]
 wheel-build-cuda13 = {cmd = "python scripts/wheel_test.py --variant cuda13 --build-only", description = "Build the parallelproj-core-cuda13 wheel (static CUDA runtime) into dist/."}
-wheel-test-cuda13  = {cmd = "python scripts/wheel_test.py --variant cuda13 --extra cupy-cuda13x --require-cuda", description = "Build the parallelproj-core-cuda13 wheel, install it with cupy-cuda13x in a fresh venv and run the Python tests (needs a GPU)."}
+wheel-test-cuda13  = {cmd = "python scripts/wheel_test.py --variant cuda13 --extra 'cupy-cuda13x[ctk]' --require-cuda", description = "Build the parallelproj-core-cuda13 wheel, install it with cupy-cuda13x[ctk] in a fresh venv and run the Python tests (needs a GPU)."}
 
 # ── docs feature ───────────────────────────────────────────────────────────
 # Platform-agnostic on purpose: the CPU docs env restricts it to the plain

@@ -178,7 +178,7 @@ on the `SKBUILD` variable, so the conda build (and the presets) are not affected
 | `cibuildwheel-linux` | `wheel` | build + test the manylinux wheel exactly as in CI (needs docker or podman) |
 | `check-conda-cmake` | `default`, `cuda12`, `cuda13` | verify that the CMake build of the conda recipe is unchanged compared to `origin/main` (compile/link commands, installed files, linkage) |
 | `wheel-build-cuda12`, `wheel-build-cuda13` | `wheel-cuda12`, `wheel-cuda13` | build the CUDA wheel (`parallelproj-core-cuda12` / `-cuda13`) into `dist/` |
-| `wheel-test-cuda12`, `wheel-test-cuda13` | `wheel-cuda12`, `wheel-cuda13` | build the CUDA wheel, install it with `cupy-cuda12x` / `cupy-cuda13x` in a fresh venv and run the Python tests (needs an NVIDIA GPU) |
+| `wheel-test-cuda12`, `wheel-test-cuda13` | `wheel-cuda12`, `wheel-cuda13` | build the CUDA wheel, install it with `cupy-cuda12x[ctk]` / `cupy-cuda13x[ctk]` in a fresh venv and run the Python tests (needs an NVIDIA GPU) |
 | `cibuildwheel-linux-cuda12`, `-cuda13` | `wheel` | build the manylinux CUDA wheel exactly as in CI (needs docker or podman, no GPU) |
 
 `pip install .` / `uv build` work as well (CPU build, needs a C++17 compiler with OpenMP).
