@@ -39,9 +39,9 @@ try:
 except NameError:  # run by sphinx-gallery: docs/conf.py adds docs/examples to the path
     pass
 # sphinx_gallery_end_ignore
-from utils import COLORS, array_backend, set_style, to_numpy
+from utils import COLORS, array_backend, on_gpu, set_style, synchronize, to_numpy
 
-xp, dev = array_backend()  # CuPy on the GPU (CUDA build) or NumPy on the CPU
+xp, dev = array_backend()  # CuPy or PyTorch on the GPU (CUDA build), otherwise NumPy on the CPU
 set_style()
 print(f"parallelproj_core {parallelproj_core.__version__}, using {xp.__name__} on {dev}")
 
@@ -59,8 +59,7 @@ print(f"parallelproj_core {parallelproj_core.__version__}, using {xp.__name__} o
 # (e.g. when the documentation is built), 300 000 events and 128 x 128 x 40 voxels of 4 mm.
 # (10 million events need ~0.8 GB of GPU memory in this example.)
 
-on_gpu = xp.__name__.endswith("cupy")
-if on_gpu:
+if on_gpu(dev):
     num_events, img_shape, vs = 10_000_000, (256, 256, 80), np.array([2.0, 2.0, 2.0], np.float32)
 else:
     num_events, img_shape, vs = 300_000, (128, 128, 40), np.array([4.0, 4.0, 4.0], np.float32)
@@ -199,12 +198,10 @@ fig.show()
 def best_time(fn, repeats=3):
     times = []
     for _ in range(repeats):
-        if on_gpu:
-            xp.cuda.Device(0).synchronize()
+        synchronize(dev)
         t0 = time.perf_counter()
         fn()
-        if on_gpu:
-            xp.cuda.Device(0).synchronize()
+        synchronize(dev)
         times.append(time.perf_counter() - t0)
     return min(times)
 

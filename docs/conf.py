@@ -4,6 +4,7 @@
 # https://www.sphinx-doc.org/en/master/usage/configuration.html
 
 import os
+import re
 import sys
 from sphinx_gallery.sorting import FileNameSortKey
 
@@ -23,6 +24,12 @@ sys.path.insert(0, _BUILD_DOXYGEN)
 # Helper modules of the gallery examples (utils.py, gpu_utils.py) live in docs/examples,
 # the examples themselves in its subdirectories: make the helpers importable
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "examples"))
+# Google Colab support of the examples (docs/colab.py)
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import colab  # noqa: E402
+
+# notebooks of this docs version: release tag (docs of a release) or main
+_COLAB_REF = colab.docs_ref()
 
 # -- Project information -----------------------------------------------------
 # https://www.sphinx-doc.org/en/master/usage/configuration.html#project-information
@@ -76,7 +83,35 @@ sphinx_gallery_conf = {
     "ignore_pattern": r"(^|[\\/])(gpu_)?utils\.py$",
     "plot_gallery": True,
     "within_subsection_order": FileNameSortKey,
+    # the downloadable notebooks start with the setup cell of the Colab notebooks: installs
+    # parallelproj_core from PyPI if it is missing and downloads the helper modules
+    "first_notebook_cell": colab.setup_cell(
+        _COLAB_REF, None if _COLAB_REF == "main" else _COLAB_REF.lstrip("v")),
 }
+
+
+def _add_colab_badge(app, docname, source):
+    """'Open in Colab' badge below the title of every example page; links to the notebook
+    published by .github/workflows/colab_notebooks.yml (branch colab-notebooks)"""
+    m = re.fullmatch(r"auto_examples/(\d+_\w+)/(\d{2,3}_\w+)", docname)
+    if not m:
+        return
+    url = colab.colab_url(_COLAB_REF, f"{m.group(1)}/{m.group(2)}.ipynb")
+    badge = (
+        "\n.. raw:: html\n\n"
+        f'    <p><a href="{url}" target="_blank" rel="noopener">'
+        '<img alt="Open In Colab" src="https://colab.research.google.com/assets/colab-badge.svg"></a></p>\n\n'
+    )
+    lines = source[0].split("\n")
+    for i in range(1, len(lines)):  # the first title: a line underlined with "="
+        if re.fullmatch(r"={3,}", lines[i]) and lines[i - 1].strip():
+            lines.insert(i + 1, badge)
+            source[0] = "\n".join(lines)
+            return
+
+
+def setup(app):
+    app.connect("source-read", _add_colab_badge)
 
 # -- Breathe configuration ---------------------------------------------------
 breathe_projects = {"parallelproj": os.path.join(_BUILD_DOXYGEN, "docs", "xml")}
