@@ -42,6 +42,13 @@ if(SKBUILD)
       "INSTALL_DEVEL=OFF and BUILD_TESTS=OFF (see [tool.scikit-build] in pyproject.toml)")
   endif()
   message(STATUS "scikit-build-core wheel build: static library linked into parallelproj_core")
+  # The CUDA wheels (scripts/set_wheel_variant.py cuda12|cuda13) bundle the static CUDA
+  # runtime and set a fixed CMAKE_CUDA_ARCHITECTURES list, so they only need the driver.
+  if(USE_CUDA AND NOT PARALLELPROJ_STATIC_CUDART)
+    message(WARNING
+      "CUDA wheel build without PARALLELPROJ_STATIC_CUDART: parallelproj_core will need "
+      "libcudart.so at runtime (use scripts/set_wheel_variant.py for the PyPI wheels)")
+  endif()
 else()
   set(PARALLELPROJ_LIBRARY_TYPE SHARED)
 endif()

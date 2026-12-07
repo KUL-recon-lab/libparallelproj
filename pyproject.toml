@@ -8,6 +8,12 @@
 # conda build is unchanged.
 #
 # Local wheel build + test in a fresh venv:  pixi run -e wheel wheel-test
+#
+# The committed file is the CPU variant (distribution parallelproj-core). The CUDA
+# wheels (parallelproj-core-cuda12 / -cuda13, same module parallelproj_core) are
+# built after `python scripts/set_wheel_variant.py cuda12|cuda13`, which rewrites
+# project.name, build-dir and the two tables marked "managed by
+# scripts/set_wheel_variant.py" below (keep those two tables free of blank lines).
 
 [build-system]
 requires = ["scikit-build-core>=0.11", "nanobind>=2.4"]
@@ -20,7 +26,8 @@ description = "Python bindings of libparallelproj: fast (TOF) Joseph forward and
 readme = "README.md"
 requires-python = ">=3.12"
 license = "Apache-2.0"
-license-files = ["LICENSE"]
+# THIRD_PARTY_NOTICES: nanobind (all wheels), NVIDIA CUDA runtime (CUDA wheels)
+license-files = ["LICENSE", "THIRD_PARTY_NOTICES"]
 authors = [{ name = "Georg Schramm" }]
 keywords = ["tomography", "PET", "projector", "image reconstruction", "CUDA"]
 classifiers = [
@@ -72,6 +79,7 @@ provider = "scikit_build_core.metadata.regex"
 input = "VERSION"
 regex = '^\s*(?P<value>\d+\.\d+\.\d+(\.dev\d+)?)\s*$'
 
+# managed by scripts/set_wheel_variant.py
 [tool.scikit-build.cmake.define]
 BUILD_LIBRARY = "ON"
 BUILD_PYTHON = "ON"
@@ -88,6 +96,7 @@ build-frontend = "build[uv]"
 test-requires = ["pytest", "numpy", "array-api-compat", "array-api-strict"]
 test-command = "pytest -p no:cacheprovider -q {project}/tests"
 
+# managed by scripts/set_wheel_variant.py
 [tool.cibuildwheel.linux]
 archs = ["x86_64"]
 manylinux-x86_64-image = "manylinux_2_28"

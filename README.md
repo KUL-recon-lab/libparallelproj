@@ -177,8 +177,26 @@ on the `SKBUILD` variable, so the conda build (and the presets) are not affected
 | `sdist-test` | `wheel` | the same, with the wheel built from the sdist |
 | `cibuildwheel-linux` | `wheel` | build + test the manylinux wheel exactly as in CI (needs docker or podman) |
 | `check-conda-cmake` | `default`, `cuda12`, `cuda13` | verify that the CMake build of the conda recipe is unchanged compared to `origin/main` (compile/link commands, installed files, linkage) |
+| `wheel-build-cuda12`, `wheel-build-cuda13` | `wheel-cuda12`, `wheel-cuda13` | build the CUDA wheel (`parallelproj-core-cuda12` / `-cuda13`) into `dist/` |
+| `wheel-test-cuda12`, `wheel-test-cuda13` | `wheel-cuda12`, `wheel-cuda13` | build the CUDA wheel, install it with `cupy-cuda12x[ctk]` / `cupy-cuda13x[ctk]` in a fresh venv and run the Python tests (needs an NVIDIA GPU) |
+| `cibuildwheel-linux-cuda12`, `-cuda13` | `wheel` | build the manylinux CUDA wheel exactly as in CI (needs docker or podman, no GPU) |
 
 `pip install .` / `uv build` work as well (CPU build, needs a C++17 compiler with OpenMP).
+
+The CUDA wheels (Linux x86_64 only) install the same module `parallelproj_core`. They are
+built after `python scripts/set_wheel_variant.py cuda12` (or `cuda13`), which switches the
+distribution name and the CMake defines in `pyproject.toml` (`python scripts/set_wheel_variant.py
+cpu` switches back; the pixi tasks do both). They link the CUDA runtime statically
+(`PARALLELPROJ_STATIC_CUDART=ON`, NVIDIA software under the CUDA EULA), so they only need the NVIDIA driver (CUDA 12 / CUDA 13 driver), and
+contain kernels for fixed GPU architectures:
+
+| wheel | toolkit | GPU architectures (SASS) | PTX |
+|---|---|---|---|
+| `parallelproj-core-cuda12` | CUDA >= 12.8 | sm_70, 75, 80, 86, 89, 90, 100, 120 | compute_120 |
+| `parallelproj-core-cuda13` | CUDA 13 | sm_75, 80, 86, 89, 90, 100, 120 | compute_120 |
+
+All wheels ship `THIRD_PARTY_NOTICES` next to `LICENSE`: the licenses of nanobind and
+tsl::robin_map (compiled into every wheel) and of the NVIDIA CUDA runtime (CUDA wheels).
 
 ## Building the docs
 
