@@ -124,6 +124,22 @@ jobs:
           otool -L "$OMP/lib/libomp.dylib"
           echo "CIBW_ENVIRONMENT_MACOS=OpenMP_ROOT=$OMP MACOSX_DEPLOYMENT_TARGET=11.0" >> "$GITHUB_ENV"
 
+      # Windows: delvewheel bundles msvcp140.dll. It must be at least as new as the MSVC
+      # toolset that built the module, so take it from the Visual Studio redist (the
+      # copy in System32 can be older).
+      - name: Use the MSVC redist runtime for delvewheel (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $vs = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -products * -property installationPath
+          $redist = Get-ChildItem "$vs\VC\Redist\MSVC" -Directory |
+                    Where-Object Name -match '^\d+\.\d+\.\d+$' |
+                    Sort-Object { [version]$_.Name } | Select-Object -Last 1
+          $crt = Get-ChildItem "$($redist.FullName)\x64" -Directory -Filter 'Microsoft.VC14*.CRT' | Select-Object -Last 1
+          if (-not $crt) { Write-Error "MSVC redist CRT not found under $vs"; exit 1 }
+          Get-ChildItem $crt.FullName
+          "CIBW_REPAIR_WHEEL_COMMAND_WINDOWS=uvx delvewheel repair --add-path `"$($crt.FullName)`" -w {dest_dir} {wheel}" >> $env:GITHUB_ENV
+
       - name: Build and test wheel
         uses: pypa/cibuildwheel@v4.3.5
         with:
@@ -160,6 +176,9 @@ jobs:
         run: |
           python3 scripts/set_wheel_variant.py ${{ matrix.variant }}
           git diff pyproject.toml
+
+      # build-frontend "build[uv]": cibuildwheel also needs uv on the host (abi3 audit)
+      - uses: astral-sh/setup-uv@v10.4.2
 
       # no GPU on the runner: the test command checks the import and cuda_enabled,
       # the GPU tests skip themselves
