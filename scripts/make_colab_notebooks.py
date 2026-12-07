@@ -144,7 +144,7 @@ class RstToMarkdown:
 # code only for the docs build / for running from the source tree: ignore blocks and
 # sphinx-gallery config comments (e.g. "# sphinx_gallery_thumbnail_path = ...")
 IGNORE_BLOCK = re.compile(r"^# sphinx_gallery_start_ignore\n.*?^# sphinx_gallery_end_ignore\n?"
-                          r"|^# sphinx_gallery_\w+ = .*\n?", re.M | re.S)
+                          r"|^# sphinx_gallery_\w+ = [^\n]*\n?", re.M | re.S)
 
 
 def convert(src: Path, dst: Path, gallery_conf: dict, rst2md: RstToMarkdown) -> None:
