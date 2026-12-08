@@ -99,6 +99,8 @@ def conda_build(src: Path, work: Path, use_cuda: bool) -> dict[str, list[str]]:
         run(["cmake", "--install", bdir], env=env)
 
         env_dir = Path(sys.prefix)
+        full_version = (src / "VERSION").read_text().strip()
+        version = re.match(r"\d+\.\d+\.\d+", full_version).group(0)
         # CMake names object files of sources outside <SRC> after their absolute path,
         # of sources inside <SRC> after the relative one (e.g. nanobind's sources when
         # the environment is <SRC>/.pixi/envs/...). Map both to the same string.
@@ -118,6 +120,11 @@ def conda_build(src: Path, work: Path, use_cuda: bool) -> dict[str, list[str]]:
                 (work, "<WORK>"),
             ]:
                 text = text.replace(str(path), tag)
+            # the version (VERSION file) differs between the trees, e.g. in a release PR:
+            # compile definitions and the library file name (the SONAME keeps the major version)
+            for v in dict.fromkeys([full_version, version]):  # full version first
+                text = re.sub(rf"(?<!\d)(?<!\d\.){re.escape(v)}(?![\d.]*\d)", "<VERSION>", text)
+            text = re.sub(r"(-DPROJECT_VERSION_(?:MINOR|PATCH))=\d+", r"\1=<N>", text)
             return text
 
         cmds = run(["ninja", "-C", bdir, "-t", "commands"], capture=True)
