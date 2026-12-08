@@ -30,6 +30,9 @@
   <a href="https://anaconda.org/conda-forge/libparallelproj">
     <img src="https://img.shields.io/conda/vn/conda-forge/libparallelproj.svg" alt="conda-forge version">
   </a>
+  <a href="https://pypi.org/project/parallelproj-core/">
+    <img src="https://img.shields.io/pypi/v/parallelproj-core.svg" alt="PyPI version">
+  </a>
 </p>
 
 **libparallelproj** is a high-performance library for **forward and back projections
@@ -67,7 +70,9 @@ For complete reconstructions (scanner geometries, sinograms, OSEM, PyTorch layer
 
 ## Installation
 
-Pre-compiled packages (CPU and CUDA 12 / 13 builds) are available on conda-forge:
+Pre-compiled packages (CPU and CUDA 12 / 13 builds) are available on conda-forge, the
+**recommended** way to install libparallelproj (the solver picks the right CUDA build for your
+system, and you get the C/C++ library, CMake package and Python API from one consistent stack):
 
 ```bash
 conda install -c conda-forge parallelproj-core   # Python API (installs libparallelproj)
@@ -77,6 +82,19 @@ conda install -c conda-forge libparallelproj     # C/C++ library only
 On systems with an NVIDIA GPU, a CUDA build is selected automatically. See the
 [installation guide](https://libparallelproj.readthedocs.io/en/latest/installation.html) for
 choosing the CUDA version or a CPU build explicitly.
+
+Since 3.1, the Python API is also available on PyPI, meant for environments without conda such
+as Google Colab (choose one, all three install the same module `parallelproj_core`):
+
+```bash
+pip install parallelproj-core          # CPU
+pip install parallelproj-core-cuda12   # NVIDIA GPU, CUDA 12 driver (Linux x86_64)
+pip install parallelproj-core-cuda13   # NVIDIA GPU, CUDA 13 driver >= 580 (Linux x86_64)
+```
+
+The PyPI wheels contain only the Python module; the C/C++ library and CMake package are
+available from conda-forge. Every gallery example can also be run on Google Colab ("Open in
+Colab" badge in the documentation).
 
 ## Python interface
 
@@ -162,7 +180,7 @@ See [CMakePresets.json](CMakePresets.json) for all presets. Notes:
   [CMake docs](https://cmake.org/cmake/help/latest/prop_tgt/CUDA_ARCHITECTURES.html)).
 - `-DBUILD_PYTHON=OFF` disables the Python extension.
 
-### PyPI wheels (pip)
+### PyPI wheels (pip): building and publishing
 
 conda-forge is the primary distribution channel. In addition, `pyproject.toml` builds the
 Python extension as a self-contained wheel (`parallelproj-core` on PyPI) with
