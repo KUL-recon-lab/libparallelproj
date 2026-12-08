@@ -1,6 +1,63 @@
 Changelog
 =========
 
+v3.1.0 (2026-12-08)
+-------------------
+
+The library is unchanged compared to 3.0.0: same C API and ABI
+(``libparallelproj.so.3``), same results. conda-forge builds are built exactly as before
+(drop-in update). New are PyPI wheels of the Python bindings and running the gallery examples
+on Google Colab.
+
+Added
+^^^^^
+
+* **PyPI wheels of the Python bindings** (``parallelproj_core``), as an alternative to
+  conda-forge for pip / uv environments (e.g. Google Colab):
+
+  .. code-block:: bash
+
+     pip install parallelproj-core          # CPU (OpenMP)
+     pip install parallelproj-core-cuda12   # NVIDIA GPUs, CUDA 12 driver
+     pip install parallelproj-core-cuda13   # NVIDIA GPUs, CUDA 13 driver (>= 580)
+
+  - ``parallelproj-core``: Linux x86_64 / aarch64, macOS arm64 (>= 11), Windows AMD64, and
+    an sdist;
+  - ``parallelproj-core-cuda12`` / ``-cuda13``: Linux x86_64, with the CUDA runtime linked
+    statically, so only the NVIDIA driver is needed. Kernels for sm_70 (CUDA 12) / sm_75
+    (CUDA 13) up to sm_120 (Volta / Turing to Blackwell), plus PTX for newer GPUs;
+  - all three install the same module ``parallelproj_core`` (install only one of them); one
+    ``cp312-abi3`` wheel per platform for all Python versions >= 3.12;
+  - the wheels contain only the Python module and are meant for environments without conda,
+    above all Google Colab. **conda-forge remains the recommended installation**: it selects the
+    right CUDA build automatically and also provides the C/C++ library, headers and CMake
+    package (see the installation guide).
+
+  The wheels are built with scikit-build-core (``pyproject.toml``), and the C API is
+  linked statically into the module. They are built and tested by cibuildwheel
+  (``.github/workflows/build_wheels.yml``) and uploaded to PyPI for every release tag
+  (trusted publishing). The CUDA wheels bundle the CUDA runtime under the NVIDIA CUDA EULA;
+  ``THIRD_PARTY_NOTICES`` lists it together with nanobind and tsl::robin_map, which are
+  compiled into all wheels.
+  (`#78 <https://github.com/KUL-recon-lab/libparallelproj/issues/78>`_, `#79 <https://github.com/KUL-recon-lab/libparallelproj/pull/79>`_, `#80 <https://github.com/KUL-recon-lab/libparallelproj/pull/80>`_,
+  `#81 <https://github.com/KUL-recon-lab/libparallelproj/pull/81>`_, `#83 <https://github.com/KUL-recon-lab/libparallelproj/pull/83>`_)
+
+* **"Open in Colab"** badge on every gallery example: the example opens as a notebook in
+  Google Colab. Its first cell installs ``parallelproj-core-cuda12`` (GPU runtime) or
+  ``parallelproj-core`` from PyPI, in the version of the documentation, and downloads the
+  helper modules of the examples. The downloadable notebooks start with the same cell.
+  (`#82 <https://github.com/KUL-recon-lab/libparallelproj/pull/82>`_)
+
+* CMake option ``PARALLELPROJ_STATIC_CUDART`` (default ``OFF``): link the static CUDA
+  runtime instead of ``libcudart.so`` (used for the CUDA wheels).
+
+Changed
+^^^^^^^
+
+* Gallery examples: ``array_backend()`` uses PyTorch on the GPU if CuPy is not installed
+  (e.g. on Colab), and ``PARALLELPROJ_EXAMPLES_BACKEND`` (``numpy``, ``cupy``, ``torch``)
+  selects the backend explicitly.
+
 v3.0.0 (2026-11-24)
 -------------------
 

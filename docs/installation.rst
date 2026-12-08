@@ -21,8 +21,20 @@ Installation
    **Version 3.0** changes the C ABI (new trailing ``stream`` parameter of all projector functions, shared library ``libparallelproj.so.3``): programs built against 2.x have to be rebuilt, their source code compiles unchanged. Python code works unchanged. See "Upgrading from 2.x" in the :doc:`changelog`.
 
 
-Install pre-compiled package from conda-forge
----------------------------------------------
+Install from conda-forge (recommended)
+--------------------------------------
+
+**conda-forge is the recommended way to install libparallelproj.** Pre-compiled packages are
+available for Linux, macOS and Windows, with CPU and CUDA 12 / 13 builds.
+
+.. admonition:: Why conda-forge?
+
+   - **CUDA is handled for you:** the solver selects the CPU, CUDA 12 or CUDA 13 build that
+     matches your system and driver, and installs the matching CUDA runtime, shared with other
+     GPU packages from conda-forge (CuPy, PyTorch, ...) in the same environment.
+   - **Everything from one consistent stack:** the C/C++ library, headers and CMake package
+     (for C/C++ code and packages like STIR) and the Python API ``parallelproj-core``.
+   - **More platforms:** CUDA builds also for Windows, and CPU builds also for Intel Macs.
 
 We strongly recommend setting up a new conda environment for using ``libparallelproj``.
 This ensures that the correct dependencies are installed and prevents conflicts with other packages in existing environments (especially when using CUDA).
@@ -30,19 +42,9 @@ This ensures that the correct dependencies are installed and prevents conflicts 
 C-API only
 ^^^^^^^^^^
 
-.. tab-set::
+.. code-block:: bash
 
-	.. tab-item:: mamba
-
-		.. code-block:: bash
-
-			mamba create -n my_new_env -c conda-forge "libparallelproj>=3"
-
-	.. tab-item:: conda
-
-		.. code-block:: bash
-
-			conda create -n my_new_env -c conda-forge "libparallelproj>=3"
+	conda create -n my_new_env -c conda-forge "libparallelproj>=3"
 
 .. note::
 
@@ -56,19 +58,19 @@ C-API only
 
 		.. code-block:: bash
 
-			mamba create -n my_new_env -c conda-forge cuda-version=12.9 "libparallelproj>=3"
+			conda create -n my_new_env -c conda-forge cuda-version=12.9 "libparallelproj>=3"
 
 	.. tab-item:: CUDA 13.x
 
 		.. code-block:: bash
 
-			mamba create -n my_new_env -c conda-forge cuda-version=13 "libparallelproj>=3"
+			conda create -n my_new_env -c conda-forge cuda-version=13 "libparallelproj>=3"
 
 	.. tab-item:: CPU
 
 		.. code-block:: bash
 
-			mamba create -n my_new_env -c conda-forge "libparallelproj>=3=cpu*"
+			conda create -n my_new_env -c conda-forge "libparallelproj>=3=cpu*"
 
 
 Python API (includes C-API)
@@ -76,19 +78,9 @@ Python API (includes C-API)
 
 Install the conda-forge package ``parallelproj-core``:
 
-.. tab-set::
+.. code-block:: bash
 
-	.. tab-item:: mamba
-
-		.. code-block:: bash
-
-			mamba create -n my_new_env -c conda-forge parallelproj-core
-
-	.. tab-item:: conda
-
-		.. code-block:: bash
-
-			conda create -n my_new_env -c conda-forge parallelproj-core
+	conda create -n my_new_env -c conda-forge parallelproj-core
 
 .. note::
 
@@ -100,20 +92,67 @@ Install the conda-forge package ``parallelproj-core``:
 
 		.. code-block:: bash
 
-			mamba create -n my_new_env -c conda-forge cuda-version=12.9 parallelproj-core
+			conda create -n my_new_env -c conda-forge cuda-version=12.9 parallelproj-core
 
 	.. tab-item:: CUDA 13.x
 
 		.. code-block:: bash
 
-			mamba create -n my_new_env -c conda-forge cuda-version=13 parallelproj-core
+			conda create -n my_new_env -c conda-forge cuda-version=13 parallelproj-core
 
 	.. tab-item:: CPU
 
 		.. code-block:: bash
 
-			mamba create -n my_new_env -c conda-forge "libparallelproj=*=cpu*" parallelproj-core
+			conda create -n my_new_env -c conda-forge "libparallelproj=*=cpu*" parallelproj-core
 
+
+
+Alternative: install from PyPI (pip), e.g. on Google Colab
+-----------------------------------------------------------
+
+Since version 3.1, the Python API ``parallelproj_core`` is also available as wheels on PyPI.
+They are meant for environments without conda, above all **Google Colab** (the "Open in Colab"
+badges of the examples use them). For regular use, we recommend conda-forge (see above): on PyPI,
+you have to choose the build yourself, there are CUDA builds for Linux x86_64 only, and the C/C++
+library is not included.
+
+Choose **one** of the three packages. They install the same module, so do not install more
+than one of them in the same environment:
+
+.. tab-set::
+
+	.. tab-item:: CPU
+
+		.. code-block:: bash
+
+			pip install parallelproj-core
+
+	.. tab-item:: CUDA 12
+
+		.. code-block:: bash
+
+			pip install parallelproj-core-cuda12
+
+	.. tab-item:: CUDA 13
+
+		.. code-block:: bash
+
+			pip install parallelproj-core-cuda13
+
+- ``parallelproj-core`` (CPU, OpenMP): Linux x86_64 and aarch64, macOS arm64 (macOS 11 or newer),
+  Windows x86_64.
+- ``parallelproj-core-cuda12`` / ``parallelproj-core-cuda13``: Linux x86_64 with an NVIDIA GPU.
+  The CUDA runtime is included, only the NVIDIA driver is needed: a driver supporting CUDA 12
+  (e.g. Google Colab) or CUDA 13 (driver 580 or newer). The wheels contain kernels for all GPUs
+  from Volta (CUDA 12) / Turing (CUDA 13) to Blackwell.
+- Python 3.12 or newer. Check the installation with
+  ``python -c "import parallelproj_core as pp; print(pp.__version__, pp.cuda_enabled)"``.
+- The wheels contain only the Python module. For the C/C++ library, the headers and the CMake
+  package, use the conda-forge packages above.
+
+The gallery examples can be run on Google Colab without installing anything locally: use the
+"Open in Colab" badge of each example.
 
 
 Compile from source
