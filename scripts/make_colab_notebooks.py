@@ -7,15 +7,17 @@ folder structure of the examples:
     docs/examples/01_getting_started/01_non_tof_projection.py
     -> <out>/01_getting_started/01_non_tof_projection.ipynb
 
-CI (.github/workflows/colab_notebooks.yml) publishes them to the branch colab-notebooks
-(folder main/ or vX.Y.Z/), from where the "Open in Colab" badges of the docs open them.
+CI (.github/workflows/colab_notebooks.yml) publishes them to the branch colab-notebooks,
+from where the "Open in Colab" badges of the docs open them. By default, the git ref and the
+pinned version follow from the VERSION file (docs/colab.py: notebook_target):
+X.Y.Z -> <out-root>/vX.Y.Z (parallelproj-core==X.Y.Z), X.Y.Z.devN -> <out-root>/main
+(newest release).
 
 Usage:
-    python scripts/make_colab_notebooks.py --ref main --out nb/main
-    python scripts/make_colab_notebooks.py --ref v3.0.1 --version 3.0.1 --out nb/v3.0.1
-    # test against TestPyPI:
-    python scripts/make_colab_notebooks.py --ref main --version 3.0.1.dev5 \\
-        --index-url https://test.pypi.org/simple/ --out /tmp/nb
+    python scripts/make_colab_notebooks.py --out-root nb          # nb/main or nb/vX.Y.Z
+    # test against TestPyPI (dev versions are pre-releases: --pre):
+    python scripts/make_colab_notebooks.py --out-root /tmp/nb --ref <branch> --version 3.0.1.dev5 \\
+        --index-url https://test.pypi.org/simple/ --pre
 
 Needs sphinx-gallery (pixi run -e docs python scripts/make_colab_notebooks.py ...).
 """
@@ -170,33 +172,43 @@ def convert(src: Path, dst: Path, gallery_conf: dict, rst2md: RstToMarkdown) -> 
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("--ref", required=True, help="git ref of the helper modules (main or vX.Y.Z)")
-    parser.add_argument("--version", help="pin parallelproj-core(-cuda12) to this version")
-    parser.add_argument("--index-url", help="package index to install from (default: PyPI)")
-    parser.add_argument("--out", type=Path, required=True, help="output directory")
+    parser.add_argument("--out-root", type=Path, required=True,
+                        help="output root; the notebooks are written to <out-root>/<ref>")
+    parser.add_argument("--ref", help="git ref of the helper modules (default: from VERSION)")
+    parser.add_argument("--version", help="pinned version (default: from VERSION; 'none': newest release)")
+    parser.add_argument("--index-url", default=colab.PYPI, help="package index (default: PyPI)")
+    parser.add_argument("--pre", action="store_true", help="allow pre-releases (testing on TestPyPI)")
     args = parser.parse_args()
+
+    ref, version = colab.notebook_target()
+    ref = args.ref or ref
+    if args.version:
+        version = None if args.version == "none" else args.version
+    out = args.out_root / ref
+    print(f"notebooks for ref {ref}, parallelproj-core {'==' + version if version else 'newest release'}, "
+          f"index {args.index_url}")
 
     from sphinx_gallery.gen_gallery import DEFAULT_GALLERY_CONF
 
     gallery_conf = copy.deepcopy(DEFAULT_GALLERY_CONF)
-    gallery_conf["first_notebook_cell"] = colab.setup_cell(args.ref, args.version, args.index_url)
+    gallery_conf["first_notebook_cell"] = colab.setup_cell(ref, version, args.index_url, args.pre)
     gallery_conf["src_dir"] = str(REPO / "docs")
 
-    docs_version = "latest" if args.ref == "main" else args.ref
+    docs_version = "latest" if ref == "main" else ref
     rst2md = RstToMarkdown(f"https://libparallelproj.readthedocs.io/en/{docs_version}",
-                           f"https://raw.githubusercontent.com/{colab.REPO}/{args.ref}/docs")
+                           f"https://raw.githubusercontent.com/{colab.REPO}/{ref}/docs")
 
     sources = sorted(p for p in EXAMPLES.glob("*/*.py") if EXAMPLE_PATTERN.match(p.name))
     if not sources:
         sys.exit(f"no examples found in {EXAMPLES}")
     for src in sources:
-        dst = args.out / src.relative_to(EXAMPLES).with_suffix(".ipynb")
+        dst = out / src.relative_to(EXAMPLES).with_suffix(".ipynb")
         convert(src, dst, gallery_conf, rst2md)
         # sanity check: valid JSON, setup cell first
         nb = json.loads(dst.read_text())
         assert "parallelproj_core" in "".join(nb["cells"][0]["source"]), dst
         print(f"{src.relative_to(REPO)} -> {dst} ({len(nb['cells'])} cells)")
-    print(f"\n{len(sources)} notebooks in {args.out}")
+    print(f"\n{len(sources)} notebooks in {out}")
     return 0
 
 

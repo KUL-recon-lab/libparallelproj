@@ -28,8 +28,9 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "exa
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import colab  # noqa: E402
 
-# notebooks of this docs version: release tag (docs of a release) or main
-_COLAB_REF = colab.docs_ref()
+# notebooks of this docs version, from the VERSION file: vX.Y.Z (release, pinned to X.Y.Z)
+# or main (dev version, newest release); see docs/colab.py
+_COLAB_REF, _COLAB_VERSION = colab.notebook_target()
 
 # -- Project information -----------------------------------------------------
 # https://www.sphinx-doc.org/en/master/usage/configuration.html#project-information
@@ -85,8 +86,7 @@ sphinx_gallery_conf = {
     "within_subsection_order": FileNameSortKey,
     # the downloadable notebooks start with the setup cell of the Colab notebooks: installs
     # parallelproj_core from PyPI if it is missing and downloads the helper modules
-    "first_notebook_cell": colab.setup_cell(
-        _COLAB_REF, None if _COLAB_REF == "main" else _COLAB_REF.lstrip("v")),
+    "first_notebook_cell": colab.setup_cell(_COLAB_REF, _COLAB_VERSION),
 }
 
 
