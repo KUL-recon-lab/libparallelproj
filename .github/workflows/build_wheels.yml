@@ -13,10 +13,8 @@ name: Build wheels
 # platform for all CPython >= 3.12).
 #
 # Publishing (PyPI trusted publishing, no API tokens):
-#   - release tag v*: all distributions go to TestPyPI automatically, then to PyPI
-#     after a maintainer approves the deployment of the "pypi" environment
-#     (parallelproj-core; the CUDA projects follow). Approve only once the
-#     conda-forge release of the same version is out.
+#   - release tag v*: all distributions go to TestPyPI, then to PyPI, automatically
+#     (once all wheels, the sdist and the conda check have passed).
 #   - workflow_dispatch with "testpypi": upload to TestPyPI only, with a unique dev
 #     version (X.Y.Z.devN -> X.Y.Z.dev<run number>) to test the pipeline.
 # One-time setup (repo settings + PyPI / TestPyPI trusted publishers): see the
@@ -305,10 +303,10 @@ jobs:
   # publisher, so the three projects cannot share one environment before their first
   # upload. Each job uploads only the files of its project.
   #
-  #   project                    TestPyPI environment   PyPI environment
-  #   parallelproj-core          testpypi               pypi          (required reviewers)
-  #   parallelproj-core-cuda12   testpypi-cuda12        pypi-cuda12   (runs after "pypi")
-  #   parallelproj-core-cuda13   testpypi-cuda13        pypi-cuda13   (runs after "pypi")
+  #   project                    TestPyPI environment   PyPI environment (tags v* only)
+  #   parallelproj-core          testpypi               pypi
+  #   parallelproj-core-cuda12   testpypi-cuda12        pypi-cuda12
+  #   parallelproj-core-cuda13   testpypi-cuda13        pypi-cuda13
   publish-testpypi:
     name: Publish ${{ matrix.project }} to TestPyPI
     needs: [check-dists, check-conda-cmake]
@@ -344,43 +342,18 @@ jobs:
           repository-url: https://test.pypi.org/legacy/
           skip-existing: true
 
-  # parallelproj-core (wheels + sdist). The "pypi" environment requires approval by a
-  # maintainer: approve only after the conda-forge release of this version.
+  # all projects, after TestPyPI: tag pushes upload automatically (the pypi* environments
+  # are restricted to tags v*, so nothing else can deploy to them)
   publish-pypi:
-    name: Publish parallelproj-core to PyPI
-    needs: [publish-testpypi]
-    if: startsWith(github.ref, 'refs/tags/v')
-    runs-on: ubuntu-latest
-    environment:
-      name: pypi
-      url: https://pypi.org/project/parallelproj-core/
-    permissions:
-      id-token: write  # trusted publishing
-    steps:
-      - uses: actions/download-artifact@v8
-        with:
-          pattern: dist-*
-          path: dist
-          merge-multiple: true
-
-      - name: Keep only the files of parallelproj-core
-        run: |
-          find dist -type f ! -name 'parallelproj_core-*' -delete
-          ls -l dist
-
-      - uses: pypa/gh-action-pypi-publish@v1.14.3
-
-  # The CUDA projects follow once parallelproj-core is published (i.e. after the
-  # approval above); their environments need no reviewers of their own.
-  publish-pypi-cuda:
     name: Publish ${{ matrix.project }} to PyPI
-    needs: [publish-pypi]
+    needs: [publish-testpypi]
     if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
         include:
+          - {project: parallelproj-core, files: parallelproj_core-*, env: pypi}
           - {project: parallelproj-core-cuda12, files: parallelproj_core_cuda12-*, env: pypi-cuda12}
           - {project: parallelproj-core-cuda13, files: parallelproj_core_cuda13-*, env: pypi-cuda13}
     environment:
