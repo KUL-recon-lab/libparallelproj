@@ -31,7 +31,7 @@ import matplotlib.pyplot as plt
 import parallelproj_core
 from utils import COLORS, array_backend, set_style, to_numpy
 
-xp, dev = array_backend()  # CuPy on the GPU (CUDA build) or NumPy on the CPU
+xp, dev = array_backend()  # CuPy or PyTorch on the GPU (CUDA build), otherwise NumPy on the CPU
 set_style()
 print(f"parallelproj_core {parallelproj_core.__version__}, using {xp.__name__} on {dev}")
 

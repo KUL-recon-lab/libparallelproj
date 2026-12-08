@@ -15,10 +15,11 @@ def cuda_devices() -> list[torch.device]:
     """all CUDA devices; exits with a message if no GPU can be used"""
     if not (parallelproj_core.cuda_enabled == 1 and torch.cuda.is_available()):
         msg = "This example needs a CUDA build of parallelproj_core, PyTorch with CUDA and a GPU."
-        if "sphinx_gallery" in sys.modules:
-            # executed by the docs build (BUILD_ALL_EXAMPLES=1): sys.exit would silently end
-            # the whole Sphinx build, so fail this example with a clear error instead
-            raise RuntimeError(msg)
+        if "sphinx_gallery" in sys.modules or "ipykernel" in sys.modules:
+            # executed by the docs build (BUILD_ALL_EXAMPLES=1) or in a notebook: sys.exit would
+            # silently end the whole Sphinx build / show a SystemExit traceback, so fail this
+            # example with a clear error instead
+            raise RuntimeError(msg + " On Google Colab: Runtime -> Change runtime type -> GPU.")
         print(msg)
         sys.exit(0)
     return [torch.device(f"cuda:{k}") for k in range(torch.cuda.device_count())]

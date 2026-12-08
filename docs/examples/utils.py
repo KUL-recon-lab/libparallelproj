@@ -1,13 +1,15 @@
 """Helpers shared by the gallery examples (not an example itself).
 
 - ``to_numpy``: convert NumPy / CuPy / PyTorch arrays to NumPy (for plotting),
-- ``array_backend``: CuPy on the GPU if available (CUDA build), otherwise NumPy on the CPU,
+- ``array_backend``: CuPy or PyTorch on the GPU if available (CUDA build), otherwise NumPy on
+  the CPU; ``on_gpu`` / ``synchronize`` for timing GPU code,
 - a simple 2D geometry (one image plane, LORs in that plane): ``disk_phantom``, ``lor_2d``,
 - ``set_style`` / ``COLORS`` / ``show_image``: a common, readable plotting style.
 """
 
 import importlib.util
 import math
+import os
 
 import numpy as np
 import matplotlib as mpl
@@ -39,17 +41,57 @@ def to_numpy(x):
 
 
 def array_backend():
-    """(xp, dev): CuPy on GPU 0 if libparallelproj was built with CUDA and CuPy is installed,
-    otherwise NumPy on the CPU (both wrapped by array_api_compat)"""
+    """(xp, dev): the array namespace (wrapped by array_api_compat) and device of the examples
+
+    - CuPy on GPU 0 if parallelproj_core is a CUDA build and CuPy is installed,
+    - otherwise PyTorch on GPU 0 if parallelproj_core is a CUDA build and PyTorch has CUDA
+      (e.g. on Google Colab, where PyTorch is preinstalled),
+    - otherwise NumPy on the CPU.
+
+    The environment variable PARALLELPROJ_EXAMPLES_BACKEND (numpy, cupy or torch) forces a
+    backend (torch runs on the CPU if no GPU can be used)."""
     import parallelproj_core
 
-    if parallelproj_core.cuda_enabled == 1 and importlib.util.find_spec("cupy") is not None:
+    cuda = parallelproj_core.cuda_enabled == 1
+    backend = os.environ.get("PARALLELPROJ_EXAMPLES_BACKEND", "").lower()
+    if not backend:
+        if cuda and importlib.util.find_spec("cupy") is not None:
+            backend = "cupy"
+        elif cuda and importlib.util.find_spec("torch") is not None:
+            import torch
+
+            backend = "torch" if torch.cuda.is_available() else "numpy"
+        else:
+            backend = "numpy"
+    if backend == "cupy":
         import array_api_compat.cupy as xp
 
         return xp, xp.cuda.Device(0)
+    if backend == "torch":
+        import array_api_compat.torch as xp
+        import torch
+
+        return xp, torch.device("cuda:0" if cuda and torch.cuda.is_available() else "cpu")
     import array_api_compat.numpy as xp
 
     return xp, "cpu"
+
+
+def on_gpu(dev) -> bool:
+    """True if dev (from array_backend) is a GPU"""
+    return str(dev) != "cpu"
+
+
+def synchronize(dev):
+    """wait until all queued GPU work on dev is done (for timing; no-op on the CPU)"""
+    if not on_gpu(dev):
+        return
+    if hasattr(dev, "synchronize"):  # CuPy device
+        dev.synchronize()
+    else:  # torch.device
+        import torch
+
+        torch.cuda.synchronize(dev)
 
 
 def disk_phantom(n=128, voxel_size=2.0):

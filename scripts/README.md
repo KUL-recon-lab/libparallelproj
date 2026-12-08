@@ -37,6 +37,7 @@ options and example calls in its docstring (`--help`).
 | `tag_release.py` | Creates the release tag `v<VERSION>` after checking VERSION, a clean tree, the changelog entry and that the tag does not exist yet (`pixi run tag-release`). |
 | `wheel_test.py` | Builds the `parallelproj-core` wheel (or sdist; `--variant cuda12/cuda13` for the CUDA wheels), installs it in a fresh venv and runs the Python tests there (`pixi run -e wheel wheel-test` / `sdist-test`, `pixi run wheel-test-cuda12` / `-cuda13`). |
 | `set_wheel_variant.py` | Switches `pyproject.toml` between the wheel variants `cpu` (committed), `cuda12` and `cuda13`: distribution name, CMake defines (static CUDA runtime, GPU architectures) and the cibuildwheel Linux settings (CUDA toolkit in the manylinux image). |
+| `make_colab_notebooks.py` | Converts the gallery examples to the notebooks behind the "Open in Colab" badges of the docs (setup cell from `docs/colab.py`, reST converted to Markdown); published to the branch `colab-notebooks` by `.github/workflows/colab_notebooks.yml`. |
 | `check_conda_cmake.py` | Checks that the CMake build of the conda recipe is unchanged compared to a git ref (default `origin/main`): compile/link commands, installed files, linkage (`pixi run check-conda-cmake`, CUDA build with `-e cuda12` / `-e cuda13`). |
 
 ## Interpreting GPU timings
