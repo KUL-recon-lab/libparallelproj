@@ -91,8 +91,9 @@ if have is None or (VERSION and have != VERSION):
         print(f"NOTE: {{package}} {{VERSION}} is not available on PyPI (yet). Installing the newest release "
               "instead - the example may differ from it.")
         VERSION = None
-    if not VERSION:
-        subprocess.run([*PIP, "--upgrade", package], check=True)
+    if not VERSION and subprocess.run([*PIP, "--upgrade", package]).returncode != 0:
+        raise RuntimeError(f"{{package}} could not be installed from PyPI (pip output above). Other installation "
+                           "options: https://libparallelproj.readthedocs.io")
 missing = [p for m, p in zip([{extra_modules}], [{extra}]) if importlib.util.find_spec(m) is None]
 if missing:
     subprocess.run([*PIP, *missing], check=True)
