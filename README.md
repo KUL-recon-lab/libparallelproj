@@ -227,8 +227,9 @@ tsl::robin_map (compiled into every wheel) and of the NVIDIA CUDA runtime (CUDA 
 - `check-conda-cmake` for the CPU, CUDA 12 and CUDA 13 builds.
 
 It uploads with PyPI trusted publishing (no API tokens):
-- **release tags `v*`**: TestPyPI, then PyPI, automatically once all wheels, the sdist and the
-  conda check have passed (see the release procedure below). A version on PyPI cannot be
+- **release tags `v*`**: PyPI automatically once all wheels, the sdist and the conda check have
+  passed (see the release procedure below); TestPyPI as well, independently (a review
+  required by the `testpypi*` environments does not hold up the PyPI upload). A version on PyPI cannot be
   replaced, only yanked: a broken release needs a new patch release;
 - **manual run** (Actions → Build wheels → Run workflow, "Upload to TestPyPI"): TestPyPI only,
   with the dev version made unique (`X.Y.Z.devN` → `X.Y.Z.dev<run number>`), to test the
@@ -413,8 +414,8 @@ To make a release:
 4. open a follow-up PR bumping `VERSION` to the next dev version
    (e.g. `3.0.1.dev0`)
 5. PyPI wheels: the tag also starts the `Build wheels` workflow, which builds and tests all
-   wheels and uploads them to TestPyPI and then to PyPI automatically (see "PyPI wheels"
-   above). The conda-forge feedstock picks up the release independently.
+   wheels and uploads them to PyPI automatically (and to TestPyPI, independently; see
+   "PyPI wheels" above). The conda-forge feedstock picks up the release independently.
 
 For a new **major** version whose C++ API is not source compatible with the previous one,
 also switch the CMake package version compatibility from `AnyNewerVersion` to

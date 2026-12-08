@@ -13,8 +13,9 @@ name: Build wheels
 # platform for all CPython >= 3.12).
 #
 # Publishing (PyPI trusted publishing, no API tokens):
-#   - release tag v*: all distributions go to TestPyPI, then to PyPI, automatically
-#     (once all wheels, the sdist and the conda check have passed).
+#   - release tag v*: all distributions go to PyPI automatically (once all wheels, the
+#     sdist and the conda check have passed), and to TestPyPI (independently; its
+#     environments may require a review, which does not hold up the PyPI upload).
 #   - workflow_dispatch with "testpypi": upload to TestPyPI only, with a unique dev
 #     version (X.Y.Z.devN -> X.Y.Z.dev<run number>) to test the pipeline.
 # One-time setup (repo settings + PyPI / TestPyPI trusted publishers): see the
@@ -342,11 +343,12 @@ jobs:
           repository-url: https://test.pypi.org/legacy/
           skip-existing: true
 
-  # all projects, after TestPyPI: tag pushes upload automatically (the pypi* environments
-  # are restricted to tags v*, so nothing else can deploy to them)
+  # all projects: tag pushes upload automatically (the pypi* environments are restricted to
+  # tags v*, so nothing else can deploy to them). Independent of publish-testpypi, whose
+  # environments may require a review: a pending TestPyPI approval does not block PyPI.
   publish-pypi:
     name: Publish ${{ matrix.project }} to PyPI
-    needs: [publish-testpypi]
+    needs: [check-dists, check-conda-cmake]
     if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
     strategy:
