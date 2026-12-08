@@ -209,9 +209,9 @@ tsl::robin_map (compiled into every wheel) and of the NVIDIA CUDA runtime (CUDA 
 - `check-conda-cmake` for the CPU, CUDA 12 and CUDA 13 builds.
 
 It uploads with PyPI trusted publishing (no API tokens):
-- **release tags `v*`**: TestPyPI automatically, then PyPI after a maintainer approves the
-  `pypi` deployment. Approve only once the conda-forge release of the same version is out
-  (see the release procedure below);
+- **release tags `v*`**: TestPyPI, then PyPI, automatically once all wheels, the sdist and the
+  conda check have passed (see the release procedure below). A version on PyPI cannot be
+  replaced, only yanked: a broken release needs a new patch release;
 - **manual run** (Actions → Build wheels → Run workflow, "Upload to TestPyPI"): TestPyPI only,
   with the dev version made unique (`X.Y.Z.devN` → `X.Y.Z.dev<run number>`), to test the
   pipeline.
@@ -225,10 +225,9 @@ requires a unique configuration for every *pending* trusted publisher):
 | `parallelproj-core-cuda12` | `testpypi-cuda12` | `pypi-cuda12` |
 | `parallelproj-core-cuda13` | `testpypi-cuda13` | `pypi-cuda13` |
 
-1. GitHub → Settings → Environments: create the six environments. For `pypi`, add the
-   maintainers as **required reviewers**. The CUDA uploads to PyPI run only after
-   `parallelproj-core` was published, so `pypi-cuda12` / `pypi-cuda13` need no reviewers.
-   Restrict deployments of all three `pypi*` environments to tags `v*`.
+1. GitHub → Settings → Environments: create the six environments. Restrict deployments of the
+   three `pypi*` environments to tags `v*` (no reviewers needed: tag uploads are automatic).
+   The `testpypi*` environments need no restriction (manual TestPyPI runs start from `main`).
 2. On [pypi.org](https://pypi.org/manage/account/publishing/) and
    [test.pypi.org](https://test.pypi.org/manage/account/publishing/), add a pending trusted
    publisher for each project: owner `KUL-recon-lab`, repository `libparallelproj`, workflow
@@ -395,9 +394,9 @@ To make a release:
    (mismatched tags fail CI before any release artifacts exist)
 4. open a follow-up PR bumping `VERSION` to the next dev version
    (e.g. `3.0.1.dev0`)
-5. PyPI wheels: the tag also starts the `Build wheels` workflow, which uploads to TestPyPI
-   and then waits for approval of the `pypi` deployment. Approve it after the conda-forge
-   release of the same version has been built and tested (see "PyPI wheels" above)
+5. PyPI wheels: the tag also starts the `Build wheels` workflow, which builds and tests all
+   wheels and uploads them to TestPyPI and then to PyPI automatically (see "PyPI wheels"
+   above). The conda-forge feedstock picks up the release independently.
 
 For a new **major** version whose C++ API is not source compatible with the previous one,
 also switch the CMake package version compatibility from `AnyNewerVersion` to
